@@ -43,57 +43,313 @@ body{margin:0;background:#f5f7fc;color:#192542;font-family:system-ui,sans-serif}
 <nav style="position:relative" class="dp-nav" aria-label="أقسام العرض"><b>ضيف</b><button id="passportTab" aria-pressed="true">تجربة الطلب المشترك</button><button id="opsTab" aria-pressed="false">بوابات التشغيل وحاسبة العائد</button></nav><div id="root" hidden></div>
 <main class="dp" id="passport">
 <h1>طلب واحد بين المنصة والمشغّل</h1><p>تشارك منصة البيع الحالة التي تعرضها للعميل، ويشارك المشغّل نتيجة التنفيذ فقط. يطابق «ضيف» الإشارتين ليعالج التعثّر بمعرّف مستقل لكل طلب.</p>
-<div class="dp-panel"><label for="scenario"><b>اختبر قرار الأتمتة</b></label> <select id="scenario"><option value="bundle">باقة مفعّلة والمنصة تنتظر</option><option value="port">نقل رقم قُبل ولم يكتمل</option><option value="sim">تفعيل شريحة إلكترونية بلا استعلام آلي</option></select> <button id="run">شغّل المطابقة</button><button id="resetCase" class="secondary">طلب جديد</button><p><small>محاكاة محلية بقواعد محددة · مرجع العملية <bdi id="ref"></bdi></small></p></div>
+<div class="dp-panel"><label for="scenario"><b>اختبر قرار الأتمتة</b></label> <select id="scenario"><option value="bundle">باقة مفعّلة والمنصة تنتظر</option><option value="port">نقل رقم قُبل ولم يكتمل</option><option value="sim">تفعيل شريحة إلكترونية بلا استعلام آلي</option><option value="conflict_cancel">تعارض: باقة مفعّلة لدى المشغّل وملغاة في المنصة</option><option value="conflict_timeout">تعارض: تفعيل شريحة مع انتهاء مهلة المشغّل</option></select> <button id="run">شغّل المطابقة</button><button id="resetCase" class="secondary">طلب جديد</button> <label for="savedOrders"><small>الطلبات المحفوظة:</small></label> <select id="savedOrders" aria-label="الطلبات المحفوظة"></select> <button id="clearStorage" class="secondary">مسح السجل المحفوظ</button><p><small>محاكاة محلية بقواعد محددة · حفظ محلي في المتصفح (localStorage) · مرجع العملية <bdi id="ref"></bdi></small></p></div>
 <div class="dp-grid" aria-live="polite"><article><h2>بيئة المشغّل</h2><output id="operator"></output><small>يحتفظ الموصّل محلياً بربط المرجع بسجل الطلب.</small></article><article><h2>منصة البيع</h2><output id="partner"></output><small>ترسل المنصة تأكيد تحديث واجهتها إلى المشغّل.</small></article><article><h2>شاشة العميل</h2><output id="customerView"></output><small>ترسل منصة الشراء الرسالة عبر قناتها.</small></article></div>
-<section class="dp-panel"><h2>سجل القرار</h2><ol id="trace" aria-live="polite"></ol><button hidden id="finish">محاكاة تأكيد الإتمام من المشغّل</button><button hidden id="timeout" class="secondary">محاكاة تجاوز المهلة</button></section>
-<details open><summary>ما الذي يعبر بين الشركتين؟</summary><p>تقبل البوابة مرجع العملية ونوع الخدمة وحالات محددة مسبقاً. لا يوجد معرّف مشترك للشخص بين طلباته أو حقل نص حر. يمكن لكل طرف مطابقة المرجع مع سجله محلياً.</p><pre id="wire"></pre><button class="secondary" id="reject">اختبر إرسال حقل جوال إضافي</button><output id="verdict" aria-live="polite"></output></details>
+<section class="dp-panel"><h2>سجل القرار</h2><p><small id="statusMeta"></small></p><ol id="trace" aria-live="polite"></ol><button hidden id="finish">محاكاة تأكيد الإتمام من المشغّل</button><button hidden id="confirmPartner">محاكاة تأكيد تحديث شاشة المنصة</button><button hidden id="timeout" class="secondary">محاكاة تجاوز المهلة</button><button hidden id="ackEscalation" class="secondary">تأكيد استلام المشرف</button><button hidden id="resolveCancel" class="secondary">اعتماد الإلغاء بعد المراجعة</button><button hidden id="resolveOverride">اعتماد التفعيل وطلب تحديث المنصة</button></section>
+<details open><summary>ما الذي يعبر بين الشركتين؟</summary><p>تقبل البوابة مرجع العملية ونوع الخدمة وحالات محددة مسبقاً (`order_ref`, `service`, `source`, `status`) فقط. لا يوجد معرّف مشترك للشخص بين طلباته أو حقل نص حر. يمكن لكل طرف مطابقة المرجع مع سجله محلياً.</p><pre id="wire"></pre><button class="secondary" id="reject">اختبر إرسال حقل جوال إضافي</button><button class="secondary" id="testDuplicate">اختبر حدثاً مكرراً</button><button class="secondary" id="testStale">اختبر حدثاً قديماً</button><button class="secondary" id="testBadRef">اختبر مرجعاً غير صالح</button><output id="verdict" aria-live="polite"></output></details>
 <details><summary>لماذا يشتري المشغّل «ضيف»؟</summary><p>مدير قنوات الشركاء يحصل على تأكيد من المنصة بالحالة التي تعرضها بعد التنفيذ. تبدأ التجربة بمشغّل ومنصة واحدة، ثم اشتراك سنوي حسب حجم الطلبات. نقيس الطلبات التي صُححت قبل اتصال العميل ودقائق المتابعة الفعلية لدى المشغّل، ونقارن الوفر بتكلفة الاشتراك والربط.</p><p>أفاد مسؤول منصة بيع بأن طلب نقل رقم استغرق أسبوعين وتنقّل بين فرق المشغّل بعد عودة النظام. هذه حالة استكشافية واحدة. أرقام بوابات التشغيل افتراضية، ومدة انتظار العميل تختلف عن ساعات عمل الموظفين.</p></details>
 </main>
+<script src="./daif-engine.js"></script>
 <script>
 (() => {
-const get=id=>document.getElementById(id);
-const scenarios={
- bundle:{service:'bundle',operator:'completed',label:'الباقة مفعّلة',done:'تم تفعيل باقتك.'},
- port:{service:'port',operator:'accepted',label:'قُبل طلب النقل',done:'اكتمل نقل رقمك.'},
- sim:{service:'esim',operator:'unknown',label:'بانتظار تأكيد موظف المشغّل',done:'اكتمل تفعيل شريحتك الإلكترونية.'}
+const Engine = window.DaifEngine;
+const get = id => document.getElementById(id);
+const store = Engine.createStore({ storageKey: Engine.DEFAULT_STORAGE_KEY });
+
+const OPERATOR_LABELS = {
+  completed: 'التنفيذ مؤكد لدى المشغّل',
+  accepted: 'قُبل طلب النقل',
+  in_progress: 'قيد التنفيذ لدى المشغّل',
+  unknown: 'بانتظار تأكيد موظف المشغّل',
+  timeout: 'انتهت مهلة استجابة المشغّل',
+  conflict: 'تعارض تقني لدى المشغّل',
+  failed: 'فشل التنفيذ لدى المشغّل',
+  cancelled: 'ملغى لدى المشغّل'
 };
-let current, reference, phase, history;
-function receive(event){
- const keys=['order_ref','service','source','status'];
- const allowed={operator:['completed','accepted','unknown'],partner:['pending','display_updated']};
- if(Object.keys(event).length!==keys.length || !keys.every(k=>Object.hasOwn(event,k)) ||
-    event.order_ref!==reference || event.service!==current.service ||
-    !Object.hasOwn(allowed,event.source) || !allowed[event.source].includes(event.status)) return false;
- history.push({...event});get('wire').textContent=JSON.stringify(history,null,2);return true;
-}
-function packet(source,status){return {order_ref:reference,service:current.service,source,status};}
-function log(message){const li=document.createElement('li');li.textContent='• '+message;get('trace').append(li);}
-function reset(){
- current=scenarios[get('scenario').value]; reference=crypto.randomUUID(); history=[];phase='pending';
- get('ref').textContent=reference;get('trace').replaceChildren();get('verdict').textContent='';
- get('finish').hidden=get('timeout').hidden=true;
- get('operator').textContent=current.label;get('partner').textContent='لم يصل تأكيد الإتمام';get('customerView').textContent='طلبك قيد التنفيذ.';
- receive(packet('partner','pending'));log('انتهت مهلة التأكيد في المنصة. لم يُرسل طلب شراء جديد.');
-}
-function complete(){
- phase='done';get('operator').textContent='التنفيذ مؤكد';get('partner').textContent='حُدّثت شاشة الطلب';
- get('customerView').textContent=current.done;receive(packet('partner','display_updated'));
- get('finish').hidden=get('timeout').hidden=true;log('تم تحديث الطلب الأصلي. استلم المشغّل تأكيد تحديث شاشة المنصة.');
-}
-get('run').onclick=()=>{
- if(phase!=='pending'){get('verdict').textContent='سبق فحص هذه الحالة. لم يتكرر التنفيذ أو الإشعار.';return;}
- const reply=packet('operator',current.operator);if(!receive(reply))return;
- if(reply.status==='completed'){log('أكّد المشغّل الإتمام لنفس المرجع؛ لا حاجة لإعادة التفعيل.');complete();return;}
- phase='assigned';get('finish').hidden=get('timeout').hidden=false;
- log(reply.status==='accepted'?'القبول يؤكد استلام الطلب فقط. أُسندت المتابعة لفريق النقل.':'الاستعلام الآلي غير متاح. أُرسل المرجع لفريق التفعيل للتأكيد اليدوي.');
- get('customerView').textContent='نتابع طلبك مع المشغّل. سنحدّثك هنا عند وصول التأكيد.';
+
+const PARTNER_LABELS = {
+  pending: 'لم يصل تأكيد الإتمام',
+  failed: 'فشل تسجيل الطلب في المنصة',
+  cancelled: 'الطلب ملغى في منصة البيع',
+  display_updated: 'حُدّثت شاشة الطلب',
+  completed_display: 'حُدّثت شاشة الطلب'
 };
-get('finish').onclick=()=>{if(phase==='assigned'&&receive(packet('operator','completed')))complete();};
-get('timeout').onclick=()=>{if(phase==='assigned'){log('تجاوزت الحالة المهلة وصُعّدت للمشرف. الفريق الحالي مسؤول عنها حتى تأكيد الاستلام.');get('timeout').hidden=true;}};
-get('reject').onclick=()=>{const accepted=receive({...packet('partner','pending'),phone:'TEST'});get('verdict').textContent=accepted?'قُبل الحدث':'رُفض الحدث لوجود حقل خارج العقد. لم يتغير الطلب، ولم تُحفظ الحمولة المرفوضة في السجل.';};
-get('scenario').onchange=get('resetCase').onclick=reset;
-function tab(isPassport){get('root').hidden=isPassport;get('passport').hidden=!isPassport;get('passportTab').setAttribute('aria-pressed',String(isPassport));get('opsTab').setAttribute('aria-pressed',String(!isPassport));}
-get('passportTab').onclick=()=>tab(true); get('opsTab').onclick=()=>tab(false);reset();
+
+const PHASE_LABELS = {
+  pending: 'بانتظار المطابقة',
+  assigned: 'مُسند للمتابعة',
+  awaiting_partner_ack: 'بانتظار تأكيد شاشة المنصة',
+  conflict_review: 'مراجعة تعارض يدوية',
+  done: 'مكتمل ومؤكد من الطرفين',
+  closed_failed: 'مغلق (فشل/إلغاء متطابق)'
+};
+
+function renderSavedOrders(activeRef) {
+  const select = get('savedOrders');
+  const orders = store.listOrders();
+  select.replaceChildren();
+  orders.forEach(o => {
+    const opt = document.createElement('option');
+    opt.value = o.order_ref;
+    const shortRef = o.order_ref.slice(0, 8);
+    const scLabel = o.scenarioKey && Engine.SCENARIOS[o.scenarioKey] ? o.scenarioKey : o.service;
+    opt.textContent = shortRef + ' · ' + scLabel + ' · ' + (PHASE_LABELS[o.phase] || o.phase);
+    if (o.order_ref === activeRef) opt.selected = true;
+    select.append(opt);
+  });
+}
+
+function renderOrder(order, verdictText) {
+  if (!order) return;
+  if (order.scenarioKey && Engine.SCENARIOS[order.scenarioKey]) {
+    get('scenario').value = order.scenarioKey;
+  }
+  get('ref').textContent = order.order_ref;
+
+  const scenario = order.scenarioKey ? Engine.SCENARIOS[order.scenarioKey] : null;
+  if (order.operatorStatus) {
+    get('operator').textContent = OPERATOR_LABELS[order.operatorStatus] || order.operatorStatus;
+  } else {
+    get('operator').textContent = scenario ? scenario.label : 'بانتظار رد المشغّل';
+  }
+
+  if (order.phase === 'awaiting_partner_ack') {
+    get('partner').textContent = 'بانتظار تأكيد تحديث واجهة المنصة';
+  } else {
+    get('partner').textContent = PARTNER_LABELS[order.partnerStatus] || 'لم يصل تأكيد الإتمام';
+  }
+
+  get('customerView').textContent = order.customerMessage || 'طلبك قيد التنفيذ.';
+
+  const escText = order.escalation && order.escalation.escalated
+    ? (order.escalation.acknowledgedBySupervisor ? 'مُستلم من المشرف المناوب' : 'مصعّد للمشرف (بانتظار الاستلام)')
+    : 'لا يوجد تصعيد';
+  const opAck = order.confirmations && order.confirmations.operatorCompleted ? 'نعم' : 'لا';
+  const ptAck = order.confirmations && order.confirmations.partnerDisplayUpdated ? 'نعم' : 'لا';
+  get('statusMeta').textContent =
+    'الحالة: ' + (PHASE_LABELS[order.phase] || order.phase) +
+    ' · المسؤول الحالي: ' + order.activeOwner +
+    ' · التصعيد: ' + escText +
+    ' · تأكيد المشغّل: ' + opAck +
+    ' · تأكيد المنصة: ' + ptAck +
+    ' · الإشعارات المرسلة: ' + (order.notificationCount || 0) +
+    ' · المرفوضات: ' + (order.rejectedCount || 0);
+
+  const traceEl = get('trace');
+  traceEl.replaceChildren();
+  (order.trace || []).forEach(msg => {
+    const li = document.createElement('li');
+    li.textContent = '• ' + msg;
+    traceEl.append(li);
+  });
+
+  get('wire').textContent = JSON.stringify(order.history || [], null, 2);
+
+  if (verdictText !== undefined) {
+    get('verdict').textContent = verdictText;
+  }
+
+  const canFinishOp = order.phase === 'assigned' && !(order.confirmations && order.confirmations.operatorCompleted);
+  const canConfirmPartner = order.phase === 'awaiting_partner_ack';
+  const canTimeout = ['assigned', 'awaiting_partner_ack', 'conflict_review'].includes(order.phase) && !(order.escalation && order.escalation.escalated);
+  const canAckEsc = Boolean(order.escalation && order.escalation.escalated && !order.escalation.acknowledgedBySupervisor);
+  const inConflict = order.phase === 'conflict_review';
+
+  get('finish').hidden = !canFinishOp;
+  get('confirmPartner').hidden = !canConfirmPartner;
+  get('timeout').hidden = !canTimeout;
+  get('ackEscalation').hidden = !canAckEsc;
+  get('resolveCancel').hidden = !inConflict;
+  get('resolveOverride').hidden = !(inConflict && order.confirmations && order.confirmations.operatorCompleted);
+
+  renderSavedOrders(order.order_ref);
+}
+
+function createNewCase(scenarioKey) {
+  const key = scenarioKey || get('scenario').value;
+  const scenario = Engine.SCENARIOS[key] || Engine.SCENARIOS.bundle;
+  const order = store.createOrder({
+    scenarioKey: scenario.key,
+    service: scenario.service
+  });
+  store.ingestEvent({
+    order_ref: order.order_ref,
+    service: scenario.service,
+    source: 'partner',
+    status: scenario.partnerInit || 'pending'
+  });
+  renderOrder(store.getActiveOrder(), '');
+}
+
+get('run').onclick = () => {
+  const order = store.getActiveOrder();
+  if (!order) return;
+  const scenario = Engine.SCENARIOS[order.scenarioKey] || Engine.SCENARIOS[get('scenario').value];
+  if (order.operatorStatus !== null) {
+    // Re-send same operator event to demonstrate idempotency / duplicate protection
+    const res = store.ingestEvent({
+      order_ref: order.order_ref,
+      service: order.service,
+      source: 'operator',
+      status: order.operatorStatus
+    });
+    const updated = store.getActiveOrder();
+    renderOrder(updated, res.duplicate ? 'سبق فحص هذه الحالة. لم يتكرر التنفيذ أو الإشعار.' : res.reason);
+    return;
+  }
+  const res = store.ingestEvent({
+    order_ref: order.order_ref,
+    service: order.service,
+    source: 'operator',
+    status: scenario.operatorStatus
+  });
+  renderOrder(store.getActiveOrder(), res.accepted ? '' : res.reason);
+};
+
+get('finish').onclick = () => {
+  const order = store.getActiveOrder();
+  if (!order) return;
+  const res = store.ingestEvent({
+    order_ref: order.order_ref,
+    service: order.service,
+    source: 'operator',
+    status: 'completed'
+  });
+  renderOrder(store.getActiveOrder(), res.accepted ? 'أكّد المشغّل الإتمام؛ يرجى تأكيد تحديث شاشة المنصة لإغلاق الطلب.' : res.reason);
+};
+
+get('confirmPartner').onclick = () => {
+  const order = store.getActiveOrder();
+  if (!order) return;
+  const res = store.ingestEvent({
+    order_ref: order.order_ref,
+    service: order.service,
+    source: 'partner',
+    status: 'display_updated'
+  });
+  renderOrder(store.getActiveOrder(), res.accepted ? 'تم تأكيد التحديث من الطرفين وإغلاق الطلب.' : res.reason);
+};
+
+get('timeout').onclick = () => {
+  const order = store.getActiveOrder();
+  if (!order) return;
+  const res = store.escalateOrder(order.order_ref, 'تجاوزت الحالة المهلة المحددة');
+  renderOrder(store.getActiveOrder(), res.ok ? 'تم تصعيد الطلب للمشرف المناوب مع بقاء الفريق الحالي مسؤولاً حتى تأكيد الاستلام.' : res.reason);
+};
+
+get('ackEscalation').onclick = () => {
+  const order = store.getActiveOrder();
+  if (!order) return;
+  const res = store.acknowledgeEscalation(order.order_ref, 'المشرف المناوب');
+  renderOrder(store.getActiveOrder(), res.ok ? 'أكّد المشرف استلام التصعيد وانتقلت المسؤولية النشطة إليه.' : res.reason);
+};
+
+get('resolveCancel').onclick = () => {
+  const order = store.getActiveOrder();
+  if (!order) return;
+  const res = store.resolveConflictManual(order.order_ref, 'confirm_cancellation');
+  renderOrder(store.getActiveOrder(), res.ok ? 'تم اعتماد الإلغاء بعد المراجعة اليدوية وإغلاق المرجع.' : res.reason);
+};
+
+get('resolveOverride').onclick = () => {
+  const order = store.getActiveOrder();
+  if (!order) return;
+  const res = store.resolveConflictManual(order.order_ref, 'override_sync_partner');
+  renderOrder(store.getActiveOrder(), res.ok ? 'تم اعتماد التنفيذ؛ بانتظار تأكيد تحديث شاشة المنصة.' : res.reason);
+};
+
+get('reject').onclick = () => {
+  const order = store.getActiveOrder();
+  if (!order) return;
+  const res = store.ingestEvent({
+    order_ref: order.order_ref,
+    service: order.service,
+    source: 'partner',
+    status: 'pending',
+    phone: 'TEST'
+  });
+  renderOrder(store.getActiveOrder(), res.accepted ? 'قُبل الحدث' : res.reason);
+};
+
+get('testDuplicate').onclick = () => {
+  const order = store.getActiveOrder();
+  if (!order || !order.history || order.history.length === 0) return;
+  const last = order.history[order.history.length - 1];
+  const res = store.ingestEvent({
+    order_ref: last.order_ref,
+    service: last.service,
+    source: last.source,
+    status: last.status
+  });
+  renderOrder(store.getActiveOrder(), res.accepted ? 'قُبل الحدث' : res.reason);
+};
+
+get('testStale').onclick = () => {
+  const order = store.getActiveOrder();
+  if (!order) return;
+  if (order.partnerStatus && order.partnerStatus !== 'pending') {
+    const stalePartnerRes = store.ingestEvent({
+      order_ref: order.order_ref,
+      service: order.service,
+      source: 'partner',
+      status: 'pending'
+    });
+    renderOrder(store.getActiveOrder(), stalePartnerRes.accepted ? 'قُبل الحدث' : stalePartnerRes.reason);
+    return;
+  }
+  const regressableOpStatuses = ['accepted', 'in_progress', 'conflict', 'completed', 'failed', 'cancelled'];
+  if (order.operatorStatus && regressableOpStatuses.includes(order.operatorStatus)) {
+    const staleOpRes = store.ingestEvent({
+      order_ref: order.order_ref,
+      service: order.service,
+      source: 'operator',
+      status: 'unknown'
+    });
+    renderOrder(store.getActiveOrder(), staleOpRes.accepted ? 'قُبل الحدث' : staleOpRes.reason);
+    return;
+  }
+  get('verdict').textContent = 'شغّل المطابقة أولاً (أو انتقل لحالة متقدمة) ثم اضغط «اختبر حدثاً قديماً» لاختبار رفض التراجع (STALE_EVENT).';
+};
+
+get('testBadRef').onclick = () => {
+  const order = store.getActiveOrder();
+  if (!order) return;
+  const res = store.ingestEvent({
+    order_ref: '00000000-0000-4000-8000-000000000000',
+    service: order.service,
+    source: 'operator',
+    status: 'completed'
+  });
+  renderOrder(store.getActiveOrder(), res.accepted ? 'قُبل الحدث' : res.reason);
+};
+
+get('scenario').onchange = () => createNewCase(get('scenario').value);
+get('resetCase').onclick = () => createNewCase(get('scenario').value);
+get('savedOrders').onchange = e => {
+  store.setActiveOrder(e.target.value);
+  renderOrder(store.getActiveOrder(), '');
+};
+get('clearStorage').onclick = () => {
+  store.reset();
+  createNewCase('bundle');
+  get('verdict').textContent = 'تم مسح السجل المحفوظ وإعادة تهيئة حالة المحاكاة.';
+};
+
+function tab(isPassport) {
+  get('root').hidden = isPassport;
+  get('passport').hidden = !isPassport;
+  get('passportTab').setAttribute('aria-pressed', String(isPassport));
+  get('opsTab').setAttribute('aria-pressed', String(!isPassport));
+}
+get('passportTab').onclick = () => tab(true);
+get('opsTab').onclick = () => tab(false);
+
+const existing = store.getActiveOrder();
+if (existing) {
+  renderOrder(existing, '');
+} else {
+  createNewCase('bundle');
+}
 })();
 </script>
 
