@@ -1,4 +1,7 @@
 # ضيف | Daif — Telecom Order Reconciliation
+## 🚀 Live Demo — جرّب ضيف
+
+[Launch Daif Demo | جرّب المشروع](https://thamer-99.github.io/daif-telecom/)
 
 **المسار الثاني: تيسير خدمة العملاء | Telethon 2026**
 
